@@ -1,26 +1,25 @@
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
 use logger::error;
-use network::peers::PeerSet;
+use network::AsyncPeerSet;
+use std::sync::Arc;
+use std::time::Duration;
 
-pub fn monitor_latest_tick(peer_set: Arc<Mutex<PeerSet>>) {
-    std::thread::spawn(move || {
-        loop {
-            std::thread::sleep(Duration::from_millis(800));
-            /*
-            *
-            *   SECTION <Update Latest Tick And Update Balances>
-            *
-            */
-            
-            let request = api::QubicApiPacket::get_latest_tick();
-            {
-                match peer_set.lock().unwrap().make_request(request) {
-                    Ok(_) => {},
-                    Err(err) => error!("{}", err)
-                }
-            }
-            
+pub async fn monitor_latest_tick_async(peer_set: Arc<AsyncPeerSet>) {
+    loop {
+        tokio::time::sleep(Duration::from_millis(800)).await;
+
+        /*
+         *   SECTION <Update Latest Tick And Update Balances>
+         */
+
+        let request = api::QubicApiPacket::get_latest_tick();
+
+        if let Err(err) = peer_set.make_request(request).await {
+            error!("{}", err);
         }
-    });
+    }
+}
+
+// Legacy function for backward compatibility - spawns async task
+pub fn monitor_latest_tick(peer_set: Arc<AsyncPeerSet>) {
+    tokio::spawn(monitor_latest_tick_async(peer_set));
 }
